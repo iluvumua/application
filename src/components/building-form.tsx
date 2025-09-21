@@ -83,10 +83,8 @@ export function BuildingForm() {
     }
   }, [watchedUrl, form]);
 
-  const onSubmit = (values: FormValues) => {
-    const newBuildingId = `BLD-${Date.now()}`;
-    const newBuilding: Building = {
-        id: newBuildingId,
+  const onSubmit = async (values: FormValues) => {
+    const newBuilding = {
         code: values.code,
         name: values.name,
         commune: values.commune,
@@ -96,11 +94,20 @@ export function BuildingForm() {
         nature: values.nature,
         coordX: values.coordX,
         coordY: values.coordY,
+        googleMapsUrl: values.googleMapsUrl,
     };
-    
-    addBuilding(newBuilding);
-    toast({ title: "Bâtiment ajouté", description: "Le nouveau bâtiment a été enregistré." });
-    router.push('/dashboard/buildings');
+
+    try {
+      await addBuilding(newBuilding);
+      toast({ title: "Bâtiment ajouté", description: "Le nouveau bâtiment a été enregistré." });
+      router.push('/dashboard/buildings');
+    } catch (error) {
+      toast({
+        title: "Erreur",
+        description: "Une erreur s'est produite lors de l'ajout du bâtiment.",
+        variant: "destructive"
+      });
+    }
   }
 
   return (
@@ -136,12 +143,12 @@ export function BuildingForm() {
                         <div className="flex flex-wrap gap-4">
                         {natures.map((item) => (
                             <FormField
-                            key={item.value}
+                            key={item.id}
                             control={form.control}
                             name="nature"
                             render={({ field }) => {
                                 return (
-                                <FormItem key={item.value} className="flex flex-row items-start space-x-3 space-y-0">
+                                <FormItem key={item.id} className="flex flex-row items-start space-x-3 space-y-0">
                                     <FormControl>
                                     <Checkbox
                                         checked={field.value?.includes(item.value)}

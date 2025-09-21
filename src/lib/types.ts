@@ -1,24 +1,46 @@
 
 export type Equipment = {
-  id: number;
+  id: string;
   name: string;
   type: string; // indoor, outdoor
   state: string; // en cours, en service
+  designation?: string;
+  typeChassis?: string;
+  description?: string;
+  coordX?: number;
+  coordY?: number;
+  location?: string;
+  fournisseur?: string;
+  status?: string;
+  dateMiseEnService?: string;
+  lastUpdate?: string;
+  verifiedBy?: string;
+  dateDemandeResiliation?: string;
+  dateResiliationEquipement?: string;
   building?: Building;
   meter?: Meter;
 };
 
 export type Building = {
-  id: number;
+  id: string;
+  code: string;
   name: string;
+  commune: string;
+  localisation?: string;
   address: string;
+  propriete: string;
+  nature: string[];
+  coordX?: number;
+  coordY?: number;
+  googleMapsUrl?: string;
+  meterId?: string;
   meter?: Meter;
   equipments?: Equipment[];
 };
 
 export type Bill = {
   id: string; // Auto-generated: referenceFacteur-YYYYMM
-  meterId: number; // ID of the meter
+  meterId: string; // ID of the meter
   month: string;
   amount: number;
   consumptionKWh: number;
@@ -27,7 +49,7 @@ export type Bill = {
   montantSTEG?: number;
   nombreMois?: number;
   description?: string;
-  
+
   // Basse tension fields
   ancienIndex?: number;
   nouveauIndex?: number;
@@ -96,21 +118,25 @@ export type Bill = {
 };
 
 export type Meter = {
-    id: number;
+    id: string;
     numeroCompteur: string;
-    state: string; // en cours, en service
+    policeNumber?: string;
+    description?: string;
+    typeTension?: string;
+    status: string;
+    dateMiseEnService?: string;
+    lastUpdate?: string;
     step1Data?: string;
     step2Data?: string;
     step3Data?: string;
     building?: Building;
     equipments?: Equipment[];
     // Additional properties used in billing
-    typeTension?: 'Basse Tension' | 'Moyen Tension Forfaitaire' | 'Moyen Tension Tranche Horaire';
     referenceFacteur?: string;
     indexDepart?: number;
     indexDepartJour?: number;
     indexDepartPointe?: number;
     indexDepartSoir?: number;
     indexDepartNuit?: number;
-    status?: string; // alias for state
+    associationHistory?: string[];
 }

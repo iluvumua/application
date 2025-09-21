@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { File, Building2, PlusCircle, Network, Pencil, Gauge, MoreHorizontal, Search } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { Button } from "@/components/ui/button";
@@ -27,26 +27,24 @@ import { EditBuildingForm } from "@/components/edit-building-form";
 import { useUser } from "@/hooks/use-user";
 import Link from "next/link";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { locationsData } from "@/lib/locations";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getLocationLabel, getNatureLabel, getProprieteBadgeVariant } from "@/lib/building-utils";
 
 export default function BuildingsPage() {
-    const { buildings } = useBuildingsStore();
+    const { buildings, fetchBuildings } = useBuildingsStore();
+
+    // Fetch buildings on component mount
+    useEffect(() => {
+        fetchBuildings();
+    }, [fetchBuildings]);
     const { user } = useUser();
     const [searchTerm, setSearchTerm] = useState("");
     const [proprieteFilter, setProprieteFilter] = useState("all");
 
-
-    const getLocationLabel = (abbreviation?: string) => {
-        if (!abbreviation) return "N/A";
-        const location = locationsData.find(l => l.abbreviation === abbreviation);
-        return location?.localite || abbreviation;
-    }
-    
     const filteredBuildings = useMemo(() => {
         const query = searchTerm.toLowerCase();
-        
+
         return buildings.filter(building => {
             const matchesSearch = !query || (
                 building.code.toLowerCase().includes(query) ||
@@ -61,22 +59,6 @@ export default function BuildingsPage() {
             return matchesSearch && matchesPropriete;
         });
     }, [buildings, searchTerm, proprieteFilter]);
-
-
-    const getNatureLabel = (nature: string[]) => {
-        const labels = [];
-        if (nature.includes('A')) labels.push('Adm');
-        if (nature.includes('T')) labels.push('Tech');
-        if (nature.includes('C')) labels.push('Comm');
-        if (nature.includes('D')) labels.push('Dépôt');
-        return labels.join(' + ');
-    };
-
-    const getProprieteBadgeVariant = (propriete: Building['propriete']) => {
-        if (propriete.startsWith('Propriété')) return 'default';
-        if (propriete.startsWith('Location')) return 'secondary';
-        return 'outline';
-    };
 
     const handleExport = () => {
         const dataToExport = filteredBuildings.map(building => ({
@@ -182,9 +164,17 @@ export default function BuildingsPage() {
           </TableHeader>
           <TableBody>
             {filteredBuildings.map((building) => (
-              <TableRow key={building.id}>
-                <TableCell className="font-medium">{building.code}</TableCell>
-                <TableCell>{building.name}</TableCell>
+              <TableRow key={building.id} className="cursor-pointer hover:bg-muted/50">
+                <TableCell className="font-medium">
+                  <Link href={`/dashboard/buildings/${building.id}`} className="hover:underline">
+                    {building.code}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <Link href={`/dashboard/buildings/${building.id}`} className="hover:underline">
+                    {building.name}
+                  </Link>
+                </TableCell>
                 <TableCell>{building.commune}</TableCell>
                 <TableCell>{getLocationLabel(building.localisation)}</TableCell>
                 <TableCell>{getNatureLabel(building.nature)}</TableCell>

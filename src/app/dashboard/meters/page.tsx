@@ -3,7 +3,7 @@
 "use client";
 
 import { Building, HardDrive, Pencil, Gauge, Search, PlusCircle, Info, Trash2, MoreHorizontal, History, AlertCircle, FileText, FileSignature } from "lucide-react";
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -36,18 +36,23 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { useUser } from "@/hooks/use-user";
 import { ResiliationDialog } from "@/components/resiliation-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useBillingStore } from "@/hooks/use-billing-store";
 
 function MetersPageComponent() {
-  const { meters } = useMetersStore();
+  const { meters, fetchMeters } = useMetersStore();
   const { buildings } = useBuildingsStore();
   const { equipment } = useEquipmentStore();
   const { bills } = useBillingStore();
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get('search') || "";
   const { user } = useUser();
+
+  // Fetch meters when component mounts
+  useEffect(() => {
+    fetchMeters();
+  }, [fetchMeters]);
   
   const [searchTerm, setSearchTerm] = useState(initialSearch);
   const [activeTab, setActiveTab] = useState("all");
@@ -59,16 +64,15 @@ function MetersPageComponent() {
   const canManageBilling = user.role === 'Financier' || user.role === 'Admin';
 
   const getAssociationName = (meter: (typeof meters)[0]) => {
-     if (meter.buildingId) {
-      const building = buildings.find(b => b.id === meter.buildingId);
-      return building?.name || `Bâtiment ID: ${meter.buildingId}`;
+     if (meter.building) {
+      return meter.building.name;
     }
-    
-    const associatedEquipment = equipment.filter(e => e.compteurId === meter.id);
+
+    const associatedEquipment = equipment.filter(e => e.meter?.id === meter.id);
     if (associatedEquipment.length > 0) {
       return associatedEquipment.map(e => e.name).join(', ');
     }
-    
+
     return "Non Associé";
   }
   
@@ -79,7 +83,7 @@ function MetersPageComponent() {
   
   const metersWithAlerts = useMemo(() => {
     return meters.map(meter => {
-      const associatedEquipment = equipment.filter(e => e.compteurId === meter.id);
+      const associatedEquipment = equipment.filter(e => e.meter?.id === meter.id);
       const hasSwitchedOffEquipment = meter.status !== 'switched off' && associatedEquipment.some(e => e.status === 'switched off');
       return { ...meter, hasSwitchedOffEquipment };
     });
@@ -251,16 +255,16 @@ function MetersPageComponent() {
                         <TableCell className="font-mono">
                            <div className="flex items-center gap-2">
                              <span>{meter.id}</span>
-                             {meter.hasSwitchedOffEquipment && (
-                                <Tooltip>
-                                    <TooltipTrigger>
-                                        <AlertCircle className="h-4 w-4 text-destructive" />
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <p>Ce compteur est associé à un équipement "switched off".</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                             )}
+                            {meter.hasSwitchedOffEquipment && (
+                               <Tooltip>
+                                   <TooltipTrigger>
+                                       <AlertCircle className="h-4 w-4 text-destructive" />
+                                   </TooltipTrigger>
+                                   <TooltipContent>
+                                       <p>Ce compteur est associé à un équipement "switched off".</p>
+                                   </TooltipContent>
+                               </Tooltip>
+                            )}
                            </div>
                         </TableCell>
                         <TableCell className="font-mono">{meter.policeNumber}</TableCell>

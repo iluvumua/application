@@ -7,10 +7,10 @@ interface MeterState {
   loading: boolean;
   fetchMeters: () => Promise<void>;
   addMeter: (meter: Omit<Meter, 'id'>) => Promise<void>;
-  updateMeter: (updatedMeter: Meter) => Promise<void>;
+  updateMeter: (updatedMeter: Meter, oldId?: string) => Promise<void>;
 }
 
-const API_BASE = 'http://localhost:8080/api';
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080/api';
 
 export const useMetersStore = create<MeterState>((set, get) => ({
   meters: [],
@@ -33,28 +33,40 @@ export const useMetersStore = create<MeterState>((set, get) => ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newMeter),
       });
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
       const savedMeter = await response.json();
+      // Merge savedMeter with newMeter to ensure all input data is preserved
+      const mergedMeter = { ...newMeter, ...savedMeter };
       set((state) => ({
-        meters: [savedMeter, ...state.meters],
+        meters: [mergedMeter, ...state.meters],
       }));
     } catch (error) {
       console.error('Failed to add meter', error);
+      throw error;
     }
   },
-  updateMeter: async (updatedMeter) => {
+  updateMeter: async (updatedMeter, oldId) => {
     try {
-      await fetch(`${API_BASE}/meters/${updatedMeter.id}`, {
+      const urlId = oldId || updatedMeter.id;
+      const response = await fetch(`${API_BASE}/meters/${urlId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedMeter),
       });
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      const savedMeter = await response.json();
       set((state) => ({
         meters: state.meters.map((item) =>
-          item.id === updatedMeter.id ? updatedMeter : item
+          item.id === urlId ? savedMeter : item
         ),
       }));
     } catch (error) {
       console.error('Failed to update meter', error);
+      throw error;
     }
   },
 }));

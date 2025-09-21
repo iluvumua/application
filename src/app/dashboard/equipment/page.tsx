@@ -71,10 +71,11 @@ const EquipmentTableRow = ({ item, openRow, setOpenRow }: { item: Equipment, ope
         return location?.localite || abbreviation;
     }
 
-    const associatedMeter = meters.find(m => m.id === item.compteurId);
+    const associatedMeter = meters.find(m => m.id === item.meter?.id);
     const isExpanded = openRow === item.id;
-    const isIndoor = item.buildingId && indoorEquipmentTypes.includes(item.type);
-    const associatedBuilding = buildings.find(b => b.id === item.buildingId);
+    const isIndoor = item.building?.id && indoorEquipmentTypes.includes(item.type);
+    const associatedBuilding = buildings.find(b => b.id === item.building?.id);
+
     
     const equipmentMetrics = useMemo(() => {
     if (!associatedMeter) return { averageCost: null, averageConsumption: null };
@@ -86,8 +87,9 @@ const EquipmentTableRow = ({ item, openRow, setOpenRow }: { item: Equipment, ope
 
     if (annualBills.length > 0) {
         const latestAnnualBill = annualBills[0];
-        const averageCost = latestAnnualBill.amount / latestAnnualBill.nombreMois;
-        const averageConsumption = latestAnnualBill.consumptionKWh / latestAnnualBill.nombreMois;
+        const nombreMois = latestAnnualBill.nombreMois || 1;
+        const averageCost = latestAnnualBill.amount / nombreMois;
+        const averageConsumption = latestAnnualBill.consumptionKWh / nombreMois;
         return { averageCost, averageConsumption };
     }
     return { averageCost: null, averageConsumption: null };
@@ -168,26 +170,7 @@ const EquipmentTableRow = ({ item, openRow, setOpenRow }: { item: Equipment, ope
                                         Modifier
                                     </Link>
                                 </DropdownMenuItem>
-                                {item.status === 'switched off' && item.associationHistory && item.associationHistory.length > 0 && (
-                                     <Popover>
-                                        <PopoverTrigger asChild>
-                                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                                <History className="mr-2 h-4 w-4" />
-                                                Historique
-                                            </DropdownMenuItem>
-                                        </PopoverTrigger>
-                                        <PopoverContent>
-                                            <div className="space-y-2">
-                                                <h4 className="font-medium text-sm">Historique d'Association</h4>
-                                                <ul className="list-disc pl-4 text-xs text-muted-foreground">
-                                                    {item.associationHistory.map((entry, idx) => (
-                                                        <li key={idx}>{entry}</li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        </PopoverContent>
-                                    </Popover>
-                                )}
+
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
@@ -213,11 +196,11 @@ const EquipmentTableRow = ({ item, openRow, setOpenRow }: { item: Equipment, ope
                             <Separator className="my-2" />
                             <h5 className="font-semibold text-sm">Informations sur le Bâtiment</h5>
                                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                                    <div className="col-span-2"><span className="font-medium text-muted-foreground">Nom:</span> {associatedBuilding.name} ({associatedBuilding.code})</div>
-                                    <div className="col-span-2"><span className="font-medium text-muted-foreground">Adresse:</span> {associatedBuilding.address}</div>
-                                </div>
-                            </>
-                        )}
+                            <div className="col-span-2"><span className="font-medium text-muted-foreground">Nom:</span> {associatedBuilding.name} </div>
+                            <div className="col-span-2"><span className="font-medium text-muted-foreground">Adresse:</span> {associatedBuilding.address}</div>
+                        </div>
+                    </>
+                )}
                         <Separator className="my-2" />
                         <h5 className="font-semibold text-sm">Coordonnées & Localisation</h5>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
@@ -305,28 +288,33 @@ const EquipmentTable = ({ equipment, openRow, setOpenRow }: { equipment: Equipme
 const equipmentTypes = ["BTS", "MSI", "MSN", "EXC", "OLT"];
 
 export default function EquipmentPage() {
-    const { equipment } = useEquipmentStore();
-    const { meters } = useMetersStore();
+    const { equipment, fetchEquipment } = useEquipmentStore();
+    const { meters, fetchMeters } = useMetersStore();
     const [activeStatusTab, setActiveStatusTab] = useState("all");
     const { user } = useUser();
     const [searchTerm, setSearchTerm] = useState("");
     const [openRow, setOpenRow] = useState<string | null>(null);
+
+    useEffect(() => {
+        fetchEquipment();
+        fetchMeters();
+    }, [fetchEquipment, fetchMeters]);
 
     const getFilteredEquipment = (status: string) => {
         return equipment.filter(item => {
             const query = searchTerm.toLowerCase();
             
             // Find associated meter
-            const associatedMeter = meters.find(m => m.id === item.compteurId);
+            const associatedMeter = meters.find(m => m.id === item.meter?.id);
 
             const matchesSearch = 
                 item.name.toLowerCase().includes(query) || 
                 item.type.toLowerCase().includes(query) || 
                 (item.designation && item.designation.toLowerCase().includes(query)) ||
                 (item.fournisseur && item.fournisseur.toLowerCase().includes(query)) ||
-                (item.compteurId && item.compteurId.toLowerCase().includes(query)) ||
+                (item.meter?.id && item.meter.id.toLowerCase().includes(query)) ||
                 (associatedMeter && associatedMeter.description && associatedMeter.description.toLowerCase().includes(query)) ||
-                (associatedMeter && associatedMeter.typeTension.toLowerCase().includes(query)) ||
+                (associatedMeter && associatedMeter.typeTension && associatedMeter.typeTension.toLowerCase().includes(query)) ||
                 (associatedMeter && associatedMeter.policeNumber && associatedMeter.policeNumber.toLowerCase().includes(query));
 
             if (!matchesSearch) return false;
@@ -359,7 +347,7 @@ export default function EquipmentPage() {
             "Type": item.type,
             "Fournisseur": item.fournisseur,
             "Date Mise en Service": item.dateMiseEnService ? format(new Date(item.dateMiseEnService), "dd/MM/yyyy") : 'N/A',
-            "ID Compteur": item.compteurId || 'N/A',
+            "ID Compteur": item.meter?.id || 'N/A',
         }));
         const worksheet = XLSX.utils.json_to_sheet(dataToExport);
         const workbook = XLSX.utils.book_new();
